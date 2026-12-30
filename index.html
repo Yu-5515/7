@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P134 英打快手 — AI 時代英文打字訓練器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+    :root {
+      --bg-base: #0b1020;
+      --bg-card: #121a30;
+      --bg-elevated: #192442;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #22c55e;
+      --err: #ef4444;
+      --warn: #f59e0b;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 12% 8%, rgba(56, 189, 248, 0.12), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(129, 140, 248, 0.13), transparent 38%),
+        var(--bg-base);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .glass-card {
+      background: rgba(18, 26, 48, 0.86);
+      border: 1px solid var(--border-subtle);
+      backdrop-filter: blur(10px);
+    }
+
+    /* 字元狀態樣式 */
+    .char-pending {
+      color: #64748b;
+    }
+    .char-correct {
+      color: #4ade80;
+      background: rgba(34, 197, 94, 0.1);
+      border-radius: 3px;
+    }
+    .char-wrong {
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.28);
+      border-radius: 3px;
+      text-decoration: underline wavy #ef4444;
+    }
+    .char-current {
+      background: rgba(56, 189, 248, 0.28);
+      color: #ffffff;
+      border-radius: 3px;
+      box-shadow: inset 0 -2px 0 #38bdf8;
+      animation: pulseCursor 1.05s ease-in-out infinite;
+    }
+
+    @keyframes pulseCursor {
+      0%, 100% { box-shadow: inset 0 -2px 0 #38bdf8; }
+      50% { box-shadow: inset 0 -2px 0 rgba(56, 189, 248, 0.2); }
+    }
+
+    /* 虛擬鍵盤按鍵動畫 */
+    .key-cap {
+      transition: transform 0.06s ease, background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .key-next {
+      background: rgba(56, 189, 248, 0.22) !important;
+      border-color: #38bdf8 !important;
+      color: #e0f2fe !important;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 14px rgba(56, 189, 248, 0.25);
+    }
+    .key-pressed {
+      transform: translateY(2px) scale(0.97);
+      background: rgba(129, 140, 248, 0.35) !important;
+      border-color: #a5b4fc !important;
+    }
+    .key-error {
+      background: rgba(239, 68, 68, 0.45) !important;
+      border-color: #f87171 !important;
+      color: #fee2e2 !important;
+    }
+
+    /* 捲軸美化 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.45);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-500/30 selection:text-sky-100">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 頁首：AI 時代仍需英打的定位說明 -->
+    <header class="glass-card rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+      <div class="space-y-2 max-w-3xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-400/30">
+          <span>P134 英打快手</span>
+          <span class="opacity-60">•</span>
+          <span>智慧商情實驗室延伸版</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+          AI 時代還是需要英打
+        </h1>
+        <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+          AI 能幫你生成草稿，但真正拉開效率差距的，是<strong class="text-sky-300">精準撰寫 Prompt</strong>、
+          <strong class="text-indigo-300">快速迭代指令</strong>與<strong class="text-emerald-300">即時校對英文細節</strong>。
+          低摩擦的英文鍵盤肌肉記憶，能讓你的思考速度不被輸入卡住。
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <button id="soundToggleBtn" type="button"
+          class="px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-slate-100 transition flex items-center gap-2"
+          aria-pressed="true">
+          <span id="soundIcon">🔊</span>
+          <span id="soundLabel">音效：開</span>
+        </button>
+        <button id="weakDrillBtn" type="button"
+          class="px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 transition flex items-center gap-2">
+          <span>🎯</span>
+          <span>弱點特訓</span>
+        </button>
+        <button id="resetBtn" type="button"
+          class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition shadow-lg shadow-sky-500/20">
+          重新開始
+        </button>
+      </div>
+    </header>
+
+    <!-- 控制列：題庫主題、模式、難度 -->
+    <section class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+        <!-- 主題切換 -->
+        <div class="lg:col-span-6 space-y-1.5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">題庫主題</div>
+          <div id="topicGroup" class="flex flex-wrap gap-2">
+            <button data-topic="daily" class="topic-btn px-3 py-2 rounded-xl text-sm font-medium border transition">日常英文</button>
+            <button data-topic="business" class="topic-btn px-3 py-2 rounded-xl text-sm font-medium border transition">商管詞彙</button>
+            <button data-topic="prompt" class="topic-btn px-3 py-2 rounded-xl text-sm font-medium border transition">AI Prompt 句子</button>
+            <button data-topic="custom" class="topic-btn px-3 py-2 rounded-xl text-sm font-medium border transition">自訂題庫</button>
+          </div>
+        </div>
+
+        <!-- 時間/完賽模式 -->
+        <div class="lg:col-span-3 space-y-1.5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">測驗模式</div>
+          <div id="modeGroup" class="grid grid-cols-3 gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-slate-700/60">
+            <button data-mode="30" class="mode-btn py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition">30秒</button>
+            <button data-mode="60" class="mode-btn py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition">60秒</button>
+            <button data-mode="passage" class="mode-btn py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition">段落完賽</button>
+          </div>
+        </div>
+
+        <!-- 難度切換 -->
+        <div class="lg:col-span-3 space-y-1.5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">難度預設</div>
+          <div id="diffGroup" class="grid grid-cols-3 gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-slate-700/60">
+            <button data-diff="easy" class="diff-btn py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition">簡單</button>
+            <button data-diff="medium" class="diff-btn py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition">中等</button>
+            <button data-diff="hard" class="diff-btn py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition">困難</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 中文輸入法（IME）警示橫幅 -->
+      <div id="imeBanner" class="hidden rounded-xl px-4 py-3 bg-amber-500/15 border border-amber-400/50 text-amber-200 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="text-lg">⚠️</span>
+          <span>
+            偵測到<strong>中文輸入法（IME）組字中</strong>！英打測驗請切換至英文鍵盤（Windows 可按 <kbd class="px-1.5 py-0.5 rounded bg-slate-900 border border-amber-400/40 mono text-xs">Shift</kbd> 或 <kbd class="px-1.5 py-0.5 rounded bg-slate-900 border border-amber-400/40 mono text-xs">Win+Space</kbd>）。
+          </span>
+        </div>
+        <span id="imePreviewText" class="mono text-xs px-2 py-1 rounded bg-slate-950/70 text-amber-300"></span>
+      </div>
+    </section>
+
+    <!-- 即時指標列 -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+      <div class="glass-card rounded-2xl p-4">
+        <div class="text-xs text-slate-400 font-medium">剩餘 / 已用時間</div>
+        <div id="metricTime" class="mono text-2xl sm:text-3xl font-bold text-sky-300 mt-1">30s</div>
+      </div>
+      <div class="glass-card rounded-2xl p-4">
+        <div class="text-xs text-slate-400 font-medium">WPM（每分鐘字數）</div>
+        <div id="metricWpm" class="mono text-2xl sm:text-3xl font-bold text-white mt-1">0</div>
+      </div>
+      <div class="glass-card rounded-2xl p-4">
+        <div class="text-xs text-slate-400 font-medium">CPM（每分鐘字元）</div>
+        <div id="metricCpm" class="mono text-2xl sm:text-3xl font-bold text-indigo-300 mt-1">0</div>
+      </div>
+      <div class="glass-card rounded-2xl p-4">
+        <div class="text-xs text-slate-400 font-medium">準確率</div>
+        <div id="metricAcc" class="mono text-2xl sm:text-3xl font-bold text-emerald-400 mt-1">100%</div>
+      </div>
+      <div class="glass-card rounded-2xl p-4">
+        <div class="text-xs text-slate-400 font-medium">連續正確 Combo</div>
+        <div id="metricCombo" class="mono text-2xl sm:text-3xl font-bold text-amber-300 mt-1">0</div>
+      </div>
+      <div class="glass-card rounded-2xl p-4">
+        <div class="text-xs text-slate-400 font-medium">歷史最高 WPM</div>
+        <div id="metricBest" class="mono text-2xl sm:text-3xl font-bold text-fuchsia-300 mt-1">0</div>
+      </div>
+    </section>
+
+    <!-- 打字核心區 + 即時曲線 -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-8 glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+          <div class="flex items-center gap-2">
+            <span id="statusBadge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-semibold">
+              待機中 — 輸入第一個字元即開始計時
+            </span>
+            <span id="drillTag" class="hidden px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40 font-semibold">
+              弱點特訓模式
+            </span>
+          </div>
+          <div class="mono">進度 <span id="progressText">0 / 0</span></div>
+        </div>
+
+        <!-- 目標文字顯示區 -->
+        <div id="targetDisplay"
+          class="mono text-lg sm:text-2xl leading-relaxed tracking-wide p-5 rounded-xl bg-slate-950/75 border border-slate-700/70 min-h-[150px] max-h-[260px] overflow-y-auto select-none cursor-text"
+          title="點擊此處開始打字">
+        </div>
+
+        <!-- 實際輸入框（支援完整鍵盤事件、Backspace、IME 偵測） -->
+        <div class="space-y-2">
+          <label for="typingInput" class="sr-only">英打輸入框</label>
+          <input id="typingInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+            placeholder="點這裡或直接開始輸入英文句子（支援 Backspace 修正、Enter/Tab 換句）..."
+            class="w-full px-4 py-3.5 rounded-xl bg-slate-900/95 border border-slate-600/80 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/25 outline-none mono text-base sm:text-lg text-white placeholder:text-slate-500" />
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <span>提示：錯字會以紅底標示，可使用 <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 mono">Backspace</kbd> 退格修正。</span>
+            <button id="nextPassageBtn" type="button" class="text-sky-300 hover:text-sky-200 font-medium underline underline-offset-4">
+              換下一段題目
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 即時 WPM / 準確率走勢圖 -->
+      <div class="lg:col-span-4 glass-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between space-y-4">
+        <div class="space-y-1">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-white">即時 WPM 與準確率走勢</h2>
+            <div class="flex items-center gap-3 text-xs">
+              <span class="inline-flex items-center gap-1 text-sky-300"><i class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></i>WPM</span>
+              <span class="inline-flex items-center gap-1 text-emerald-300"><i class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></i>準確率</span>
+            </div>
+          </div>
+          <p class="text-xs text-slate-400">每秒取樣一次，觀察提速與失誤點。</p>
+        </div>
+
+        <div class="w-full h-48 rounded-xl bg-slate-950/75 border border-slate-800 p-2">
+          <canvas id="sparklineCanvas" class="w-full h-full block"></canvas>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+            <div class="text-slate-400">正確字元</div>
+            <div id="statCorrect" class="mono text-lg font-bold text-emerald-400 mt-0.5">0</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+            <div class="text-slate-400">錯誤次數</div>
+            <div id="statErrors" class="mono text-lg font-bold text-rose-400 mt-0.5">0</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 虛擬鍵盤視覺化 -->
+    <section class="glass-card rounded-2xl p-4 sm:p-6 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-bold text-white">虛擬鍵盤視覺化（QWERTY）</h2>
+        <div class="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-sky-500/35 border border-sky-400"></span>下一個按鍵</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-indigo-500/40 border border-indigo-300"></span>目前按下</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-rose-500/50 border border-rose-400"></span>錯字閃爍</span>
+        </div>
+      </div>
+      <div id="keyboardContainer" class="overflow-x-auto pb-1">
+        <div id="keyboardGrid" class="min-w-[680px] space-y-1.5 select-none"></div>
+      </div>
+    </section>
+
+    <!-- 錯字熱區 + 自訂題庫管理 -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- 錯字熱區 / 易錯字母統計 -->
+      <div class="lg:col-span-6 glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">錯字熱區與易錯字母統計</h2>
+            <p class="text-xs text-slate-400">累積跨場次失誤字元，一鍵產生針對性特訓句。</p>
+          </div>
+          <button id="clearErrorsBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+            清除錯字紀錄
+          </button>
+        </div>
+        <div id="heatmapGrid" class="grid grid-cols-6 sm:grid-cols-9 md:grid-cols-13 gap-1.5"></div>
+        <div id="topMistakesText" class="text-xs text-slate-300 bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+          目前尚無明顯易錯字母，開始打字後會自動分析。
+        </div>
+      </div>
+
+      <!-- 自訂題庫匯入 / 匯出 -->
+      <div class="lg:col-span-6 glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">自訂題庫（匯入 / 匯出）</h2>
+            <p class="text-xs text-slate-400">每行一句英文，或貼上 JSON 陣列後套用至「自訂題庫」。</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer transition">
+              匯入檔案
+              <input id="importBankFile" type="file" accept=".json,.txt" class="hidden" />
+            </label>
+            <button id="exportBankJsonBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              匯出 JSON
+            </button>
+            <button id="exportBankTxtBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              匯出 TXT
+            </button>
+          </div>
+        </div>
+        <textarea id="customBankTextarea" rows="4"
+          placeholder="Draft a concise executive summary from these quarterly metrics.&#10;Clarify assumptions before asking AI to refactor the codebase."
+          class="w-full rounded-xl bg-slate-950/80 border border-slate-700/80 focus:border-sky-400 outline-none p-3 mono text-xs sm:text-sm text-slate-100"></textarea>
+        <div class="flex items-center justify-between gap-3">
+          <span id="bankFeedback" class="text-xs text-slate-400"></span>
+          <button id="saveCustomBankBtn" type="button"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-500 hover:bg-indigo-400 text-white transition">
+            儲存並切換至自訂題庫
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 本機歷史紀錄 -->
+    <section class="glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-white">本機歷史紀錄</h2>
+          <p class="text-xs text-slate-400">儲存於瀏覽器 localStorage，可匯出 CSV 或 JSON 作為專題／課程成果佐證。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="exportHistoryCsvBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-400/40 transition">
+            匯出 CSV
+          </button>
+          <button id="exportHistoryJsonBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-400/40 transition">
+            匯出 JSON
+          </button>
+          <button id="clearHistoryBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+            清空紀錄
+          </button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs sm:text-sm border-collapse">
+          <thead>
+            <tr class="border-b border-slate-700/80 text-slate-400">
+              <th class="py-2.5 px-3">時間</th>
+              <th class="py-2.5 px-3">主題</th>
+              <th class="py-2.5 px-3">模式 / 難度</th>
+              <th class="py-2.5 px-3">WPM</th>
+              <th class="py-2.5 px-3">CPM</th>
+              <th class="py-2.5 px-3">準確率</th>
+              <th class="py-2.5 px-3">最高 Combo</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody" class="divide-y divide-slate-800/80 mono"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 結算 Modal -->
+  <div id="resultModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+    <div class="glass-card rounded-2xl max-w-lg w-full p-6 space-y-5 border border-sky-400/30 shadow-2xl">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="text-xs font-semibold text-sky-300 uppercase tracking-wider">測驗完成</div>
+          <h2 class="text-2xl font-extrabold text-white mt-0.5">本回合英打結算</h2>
+        </div>
+        <button id="closeModalBtn" type="button" class="text-slate-400 hover:text-white text-xl leading-none px-2 py-1" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+          <div class="text-xs text-slate-400">WPM</div>
+          <div id="modalWpm" class="mono text-2xl font-bold text-sky-300 mt-0.5">0</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+          <div class="text-xs text-slate-400">CPM</div>
+          <div id="modalCpm" class="mono text-2xl font-bold text-indigo-300 mt-0.5">0</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+          <div class="text-xs text-slate-400">準確率</div>
+          <div id="modalAcc" class="mono text-2xl font-bold text-emerald-400 mt-0.5">100%</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+          <div class="text-xs text-slate-400">最高 Combo</div>
+          <div id="modalCombo" class="mono text-2xl font-bold text-amber-300 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div id="modalMistakes" class="text-xs text-slate-300 bg-slate-950/70 border border-slate-800 rounded-xl p-3.5"></div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2.5">
+        <button id="copyShareBtn" type="button"
+          class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 transition">
+          複製分享文字
+        </button>
+        <button id="modalWeakDrillBtn" type="button"
+          class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 transition">
+          針對弱點特訓
+        </button>
+        <button id="modalRestartBtn" type="button"
+          class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition">
+          再測一次
+        </button>
+      </div>
+      <div id="shareFeedback" class="text-xs text-emerald-300 text-right min-h-[1rem]"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1. 題庫資料（日常英文、商管詞彙、AI Prompt 句子）
+      // ============================================================
+      const BANKS = {
+        daily: {
+          label: '日常英文',
+          easy: [
+            'Good morning, let us start the day with a calm plan.',
+            'Coffee is ready on the desk and the weather looks clear.',
+            'Small habits compound faster than most people expect.'
+          ],
+          medium: [
+            'Before checking notifications, spend ten minutes outlining your top two priorities.',
+            'Clear communication saves hours of rework across every team and timezone.'
+          ],
+          hard: [
+            'Consistency outperforms bursts of intensity, especially when learning a second language in a noisy world.'
+          ]
+        },
+        business: {
+          label: '商管詞彙',
+          easy: [
+            'Revenue growth requires strong retention and clear pricing.',
+            'Stakeholders want concise takeaways backed by real metrics.'
+          ],
+          medium: [
+            'Segmenting customer cohorts reveals which channels drive sustainable lifetime value.',
+            'Aligning quarterly OKRs with operational bottlenecks prevents wasted sprint capacity.'
+          ],
+          hard: [
+            'Decision intelligence combines structured KPIs, qualitative interviews, and risk-adjusted scenarios before committing capital.'
+          ]
+        },
+        prompt: {
+          label: 'AI Prompt 句子',
+          easy: [
+            'Summarize this article into five bullet points with sources.',
+            'Rewrite this email to sound polite, concise, and direct.'
+          ],
+          medium: [
+            'Act as a data analyst: identify anomalies in this CSV and propose three hypotheses.',
+            'Critique my pitch deck from a skeptical investor perspective and list missing proof.'
+          ],
+          hard: [
+            'Given these constraints and edge cases, generate a step-by-step verification checklist, explicitly flag assumptions, and return JSON.'
+          ]
+        }
+      };
+
+      const STORAGE_KEYS = {
+        history: 'p134_history_v1',
+        missed: 'p134_missed_v1',
+        customBank: 'p134_custom_bank_v1',
+        sound: 'p134_sound_v1'
+      };
+
+      const KEYBOARD_ROWS = [
+        ['`', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', 'Backspace'],
+        ['Tab', 'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '[', ']', '\\'],
+        ['Caps', 'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', "'", 'Enter'],
+        ['Shift', 'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '/', 'Shift'],
+        ['Space']
+      ];
+
+      // ============================================================
+      // 2. 狀態管理
+      // ============================================================
+      const state = {
+        topic: 'prompt',
+        mode: '30',          // '30' | '60' | 'passage'
+        diff: 'medium',      // 'easy' | 'medium' | 'hard'
+        isDrill: false,
+        targetText: '',
+        cursor: 0,
+        charStates: [],      // 'pending' | 'correct' | 'wrong'
+        status: 'idle',      // 'idle' | 'running' | 'finished'
+        startTime: null,
+        elapsedSec: 0,
+        timerId: null,
+        correctChars: 0,
+        errorCount: 0,
+        combo: 0,
+        maxCombo: 0,
+        roundMissed: {},
+        historySeries: [],   // { sec, wpm, acc }
+        soundEnabled: loadBool(STORAGE_KEYS.sound, true),
+        missedMap: loadJson(STORAGE_KEYS.missed, {}),
+        history: loadJson(STORAGE_KEYS.history, []),
+        customBank: loadJson(STORAGE_KEYS.customBank, [
+          'Draft a concise executive summary from these quarterly metrics.',
+          'Clarify assumptions before asking AI to refactor the codebase.'
+        ]),
+        isComposing: false
+      };
+
+      // DOM 快取
+      const el = {
+        targetDisplay: document.getElementById('targetDisplay'),
+        typingInput: document.getElementById('typingInput'),
+        imeBanner: document.getElementById('imeBanner'),
+        imePreviewText: document.getElementById('imePreviewText'),
+        statusBadge: document.getElementById('statusBadge'),
+        drillTag: document.getElementById('drillTag'),
+        progressText: document.getElementById('progressText'),
+        metricTime: document.getElementById('metricTime'),
+        metricWpm: document.getElementById('metricWpm'),
+        metricCpm: document.getElementById('metricCpm'),
+        metricAcc: document.getElementById('metricAcc'),
+        metricCombo: document.getElementById('metricCombo'),
+        metricBest: document.getElementById('metricBest'),
+        statCorrect: document.getElementById('statCorrect'),
+        statErrors: document.getElementById('statErrors'),
+        sparklineCanvas: document.getElementById('sparklineCanvas'),
+        keyboardGrid: document.getElementById('keyboardGrid'),
+        heatmapGrid: document.getElementById('heatmapGrid'),
+        topMistakesText: document.getElementById('topMistakesText'),
+        customBankTextarea: document.getElementById('customBankTextarea'),
+        bankFeedback: document.getElementById('bankFeedback'),
+        historyTableBody: document.getElementById('historyTableBody'),
+        resultModal: document.getElementById('resultModal'),
+        modalWpm: document.getElementById('modalWpm'),
+        modalCpm: document.getElementById('modalCpm'),
+        modalAcc: document.getElementById('modalAcc'),
+        modalCombo: document.getElementById('modalCombo'),
+        modalMistakes: document.getElementById('modalMistakes'),
+        shareFeedback: document.getElementById('shareFeedback'),
+        soundToggleBtn: document.getElementById('soundToggleBtn'),
+        soundIcon: document.getElementById('soundIcon'),
+        soundLabel: document.getElementById('soundLabel')
+      };
+
+      // ============================================================
+      // 3. Web Audio API 音效（機械軸點擊 / 錯字提示音）
+      // ============================================================
+      let audioCtx = null;
+      function playTone(type) {
+        if (!state.soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const now = audioCtx.currentTime;
+
+          if (type === 'click') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(170, now + 0.035);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.045);
+          } else if (type === 'error') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(190, now);
+            osc.frequency.linearRampToValueAtTime(135, now + 0.11);
+            gain.gain.setValueAtTime(0.07, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.13);
+          }
+        } catch (_) {
+          // 忽略受限環境的音訊錯誤
+        }
+      }
+
+      // ============================================================
+      // 4. 題庫與弱點特訓產生器
+      // ============================================================
+      function pickPassage() {
+        if (state.topic === 'custom') {
+          const list = state.customBank.length ? state.customBank : ['Practice makes prompt engineering faster.'];
+          return list[Math.floor(Math.random() * list.length)];
+        }
+        const topicObj = BANKS[state.topic] || BANKS.daily;
+        const pool = topicObj[state.diff] || topicObj.medium;
+        if (state.mode === 'passage' && pool.length > 1) {
+          return pool.join(' ');
+        }
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
+
+      function generateWeaknessDrillText() {
+        const entries = Object.entries(state.missedMap)
+          .filter(([k, v]) => /^[a-z]$/.test(k) && v > 0)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 6)
+          .map(([k]) => k);
+
+        const targets = entries.length ? entries : ['r', 't', 's', 'n', 'e', 'l'];
+        const dict = {
+          a: ['adapt', 'align', 'draft', 'scale'],
+          b: ['batch', 'brief', 'build', 'label'],
+          c: ['cache', 'check', 'clean', 'scope'],
+          d: ['draft', 'delta', 'audit', 'build'],
+          e: ['edges', 'erase', 'meter', 'reset'],
+          f: ['flags', 'frame', 'shift', 'brief'],
+          g: ['graph', 'guard', 'stage', 'align'],
+          h: ['harsh', 'fetch', 'shape', 'batch'],
+          i: ['input', 'limit', 'split', 'shift'],
+          j: ['joint', 'major', 'adjust', 'project'],
+          k: ['track', 'stack', 'token', 'check'],
+          l: ['label', 'level', 'local', 'model'],
+          m: ['merge', 'model', 'sum', 'frame'],
+          n: ['notes', 'align', 'token', 'trend'],
+          o: ['order', 'scope', 'cohort', 'error'],
+          p: ['parse', 'pitch', 'prompt', 'scope'],
+          q: ['query', 'quote', 'squad', 'quick'],
+          r: ['retry', 'order', 'draft', 'parse'],
+          s: ['scale', 'shift', 'stats', 'parse'],
+          t: ['draft', 'retry', 'stats', 'token'],
+          u: ['audit', 'build', 'input', 'queue'],
+          v: ['value', 'prove', 'curve', 'valid'],
+          w: ['write', 'width', 'draft', 'swarm'],
+          x: ['index', 'fix', 'export', 'matrix'],
+          y: ['query', 'retry', 'verify', 'yield'],
+          z: ['zero', 'freeze', 'analyze', 'quiz']
+        };
+
+        const words = [];
+        for (let i = 0; i < 16; i++) {
+          const letter = targets[i % targets.length];
+          const candidates = dict[letter] || [letter + letter + letter];
+          words.push(candidates[Math.floor(Math.random() * candidates.length)]);
+        }
+        return words.join(' ');
+      }
+
+      // ============================================================
+      // 5. 測驗生命週期與計時
+      // ============================================================
+      function resetRound(customText = null, isDrill = false) {
+        stopTimer();
+        state.isDrill = isDrill;
+        state.targetText = customText || pickPassage();
+        state.cursor = 0;
+        state.charStates = Array(state.targetText.length).fill('pending');
+        state.status = 'idle';
+        state.startTime = null;
+        state.elapsedSec = 0;
+        state.correctChars = 0;
+        state.errorCount = 0;
+        state.combo = 0;
+        state.maxCombo = 0;
+        state.roundMissed = {};
+        state.historySeries = [];
+        state.isComposing = false;
+
+        el.typingInput.value = '';
+        el.imeBanner.classList.add('hidden');
+        el.drillTag.classList.toggle('hidden', !state.isDrill);
+        el.statusBadge.textContent = '待機中 — 輸入第一個字元即開始計時';
+        el.statusBadge.className = 'px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-semibold';
+
+        syncControlButtons();
+        renderTarget();
+        updateMetrics();
+        drawSparkline();
+        highlightNextKey();
+      }
+
+      function startTimer() {
+        if (state.status === 'running') return;
+        state.status = 'running';
+        state.startTime = performance.now();
+        el.statusBadge.textContent = '測驗進行中';
+        el.statusBadge.className = 'px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40 font-semibold';
+
+        state.timerId = setInterval(() => {
+          state.elapsedSec = (performance.now() - state.startTime) / 1000;
+          const secInt = Math.floor(state.elapsedSec);
+          const { wpm, acc } = computeRates();
+
+          if (!state.historySeries.length || state.historySeries[state.historySeries.length - 1].sec < secInt) {
+            state.historySeries.push({ sec: secInt, wpm, acc });
+          }
+
+          if (state.mode !== 'passage') {
+            const limit = Number(state.mode);
+            if (state.elapsedSec >= limit) {
+              state.elapsedSec = limit;
+              finishRound();
+              return;
+            }
+          }
+          updateMetrics();
+          drawSparkline();
+        }, 120);
+      }
+
+      function stopTimer() {
+        if (state.timerId) {
+          clearInterval(state.timerId);
+          state.timerId = null;
+        }
+      }
+
+      function finishRound() {
+        if (state.status === 'finished') return;
+        stopTimer();
+        state.status = 'finished';
+
+        const { wpm, cpm, acc } = computeRates();
+        const topicLabel = state.isDrill
+          ? '弱點特訓'
+          : (state.topic === 'custom' ? '自訂題庫' : BANKS[state.topic].label);
+
+        const record = {
+          ts: new Date().toLocaleString('zh-TW', { hour12: false }),
+          topic: topicLabel,
+          mode: state.mode === 'passage' ? '段落完賽' : `${state.mode}s`,
+          diff: state.diff,
+          wpm,
+          cpm,
+          acc,
+          maxCombo: state.maxCombo
+        };
+
+        state.history.unshift(record);
+        state.history = state.history.slice(0, 50);
+        saveJson(STORAGE_KEYS.history, state.history);
+        saveJson(STORAGE_KEYS.missed, state.missedMap);
+
+        updateMetrics();
+        renderHistory();
+        renderHeatmap();
+        openResultModal(record);
+      }
+
+      function computeRates() {
+        const minutes = Math.max(state.elapsedSec / 60, 1 / 60);
+        const wpm = Math.round((state.correctChars / 5) / minutes);
+        const cpm = Math.round(state.correctChars / minutes);
+        const totalAttempts = state.correctChars + state.errorCount;
+        const acc = totalAttempts > 0 ? Math.max(0, Math.round((state.correctChars / totalAttempts) * 100)) : 100;
+        return { wpm, cpm, acc };
+      }
+
+      // ============================================================
+      // 6. 打字比對與 IME 偵測
+      // ============================================================
+      function handleKeyDown(e) {
+        flashKey(e.key, 'key-pressed');
+
+        if (state.status === 'finished') return;
+
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          if (state.mode === 'passage' && e.key === 'Enter') {
+            e.preventDefault();
+            resetRound(null, false);
+          }
+          return;
+        }
+
+        if (e.key === 'Backspace') {
+          if (state.isComposing) return;
+          e.preventDefault();
+          if (state.cursor > 0) {
+            state.cursor -= 1;
+            state.charStates[state.cursor] = 'pending';
+            playTone('click');
+            renderTarget();
+            updateMetrics();
+            highlightNextKey();
+          }
+          return;
+        }
+
+        if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (state.isComposing || e.key === 'Process') {
+            showImeWarning(e.key);
+            return;
+          }
+          e.preventDefault();
+
+          if (state.status === 'idle') {
+            startTimer();
+          }
+
+          const expected = state.targetText[state.cursor];
+          if (e.key === expected) {
+            state.charStates[state.cursor] = 'correct';
+            state.correctChars += 1;
+            state.combo += 1;
+            state.maxCombo = Math.max(state.maxCombo, state.combo);
+            playTone('click');
+          } else {
+            state.charStates[state.cursor] = 'wrong';
+            state.errorCount += 1;
+            state.combo = 0;
+            recordMissed(expected);
+            flashKey(expected, 'key-error');
+            playTone('error');
+          }
+
+          state.cursor += 1;
+          renderTarget();
+          updateMetrics();
+          highlightNextKey();
+
+          if (state.cursor >= state.targetText.length) {
+            if (state.mode === 'passage') {
+              finishRound();
+            } else {
+              // 時間模式：段落打完自動接下一段
+              state.targetText = pickPassage();
+              state.cursor = 0;
+              state.charStates = Array(state.targetText.length).fill('pending');
+              renderTarget();
+              highlightNextKey();
+            }
+          }
+        }
+      }
+
+      function recordMissed(ch) {
+        if (!ch) return;
+        const key = ch.toLowerCase();
+        state.missedMap[key] = (state.missedMap[key] || 0) + 1;
+        state.roundMissed[key] = (state.roundMissed[key] || 0) + 1;
+      }
+
+      function showImeWarning(preview = '') {
+        el.imeBanner.classList.remove('hidden');
+        el.imePreviewText.textContent = preview ? `組字：${preview}` : '';
+      }
+
+      // ============================================================
+      // 7. 渲染函式（目標文字、指標、走勢圖、虛擬鍵盤、熱區、歷史）
+      // ============================================================
+      function renderTarget() {
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < state.targetText.length; i++) {
+          const span = document.createElement('span');
+          const ch = state.targetText[i];
+          span.textContent = ch === ' ' ? '\u00A0' : ch;
+          let cls = 'char-pending';
+          if (state.charStates[i] === 'correct') cls = 'char-correct';
+          else if (state.charStates[i] === 'wrong') cls = 'char-wrong';
+          if (i === state.cursor && state.status !== 'finished') cls += ' char-current';
+          span.className = cls;
+          frag.appendChild(span);
+        }
+        el.targetDisplay.innerHTML = '';
+        el.targetDisplay.appendChild(frag);
+        el.progressText.textContent = `${state.cursor} / ${state.targetText.length}`;
+
+        const curEl = el.targetDisplay.querySelector('.char-current');
+        if (curEl) curEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+
+      function updateMetrics() {
+        const { wpm, cpm, acc } = computeRates();
+        if (state.mode === 'passage') {
+          el.metricTime.textContent = `${state.elapsedSec.toFixed(1)}s`;
+        } else {
+          const rem = Math.max(0, Number(state.mode) - state.elapsedSec);
+          el.metricTime.textContent = `${Math.ceil(rem)}s`;
+        }
+        el.metricWpm.textContent = wpm;
+        el.metricCpm.textContent = cpm;
+        el.metricAcc.textContent = `${acc}%`;
+        el.metricCombo.textContent = state.combo;
+        el.statCorrect.textContent = state.correctChars;
+        el.statErrors.textContent = state.errorCount;
+
+        const best = state.history.reduce((m, r) => Math.max(m, r.wpm || 0), 0);
+        el.metricBest.textContent = best;
+      }
+
+      function drawSparkline() {
+        const canvas = el.sparklineCanvas;
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        const w = rect.width;
+        const h = rect.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // 網格線
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = 1;
+        for (let i = 1; i <= 3; i++) {
+          const y = (h / 4) * i;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+
+        const series = state.historySeries;
+        if (series.length < 2) {
+          ctx.fillStyle = '#64748b';
+          ctx.font = '12px Inter, sans-serif';
+          ctx.fillText('開始打字後繪製即時走勢', 12, h / 2 + 4);
+          return;
+        }
+
+        const maxWpm = Math.max(60, ...series.map(p => p.wpm));
+        const pad = 10;
+
+        // 準確率折線
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        series.forEach((p, idx) => {
+          const x = pad + (idx / (series.length - 1)) * (w - pad * 2);
+          const y = h - pad - (p.acc / 100) * (h - pad * 2);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // WPM 折線
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        series.forEach((p, idx) => {
+          const x = pad + (idx / (series.length - 1)) * (w - pad * 2);
+          const y = h - pad - (p.wpm / maxWpm) * (h - pad * 2);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      function buildKeyboard() {
+        el.keyboardGrid.innerHTML = '';
+        KEYBOARD_ROWS.forEach((row) => {
+          const rowDiv = document.createElement('div');
+          rowDiv.className = 'flex justify-center gap-1.5';
+          row.forEach((keyLabel) => {
+            const keyEl = document.createElement('div');
+            const norm = normalizeKey(keyLabel);
+            keyEl.dataset.key = norm;
+            const widthCls =
+              keyLabel === 'Space' ? 'w-72' :
+              keyLabel === 'Backspace' || keyLabel === 'Enter' ? 'w-24' :
+              keyLabel === 'Shift' || keyLabel === 'Caps' || keyLabel === 'Tab' ? 'w-20' :
+              'w-12';
+            keyEl.className = `key-cap ${widthCls} h-10 rounded-lg bg-slate-900/90 border border-slate-700/80 text-slate-300 text-xs font-semibold flex items-center justify-center mono`;
+            keyEl.textContent = keyLabel;
+            rowDiv.appendChild(keyEl);
+          });
+          el.keyboardGrid.appendChild(rowDiv);
+        });
+      }
+
+      function normalizeKey(k) {
+        if (k === ' ') return 'space';
+        if (k === 'Space') return 'space';
+        return String(k).toLowerCase();
+      }
+
+      function highlightNextKey() {
+        el.keyboardGrid.querySelectorAll('.key-next').forEach(n => n.classList.remove('key-next'));
+        const nextChar = state.targetText[state.cursor];
+        if (!nextChar) return;
+        const norm = normalizeKey(nextChar);
+        const cap = el.keyboardGrid.querySelector(`[data-key="${CSS.escape(norm)}"]`);
+        if (cap) cap.classList.add('key-next');
+      }
+
+      function flashKey(key, cls) {
+        const norm = normalizeKey(key);
+        const cap = el.keyboardGrid.querySelector(`[data-key="${CSS.escape(norm)}"]`);
+        if (!cap) return;
+        cap.classList.add(cls);
+        setTimeout(() => cap.classList.remove(cls), 140);
+      }
+
+      function renderHeatmap() {
+        const letters = 'abcdefghijklmnopqrstuvwxyz'.split('');
+        const maxVal = Math.max(1, ...letters.map(c => state.missedMap[c] || 0));
+        el.heatmapGrid.innerHTML = '';
+
+        letters.forEach((ch) => {
+          const count = state.missedMap[ch] || 0;
+          const ratio = count / maxVal;
+          const cell = document.createElement('div');
+          const bgAlpha = count === 0 ? 0.06 : 0.18 + ratio * 0.65;
+          cell.style.backgroundColor = count === 0 ? 'rgba(30,41,59,0.5)' : `rgba(239, 68, 68, ${bgAlpha.toFixed(2)})`;
+          cell.className = 'rounded-lg border border-slate-700/70 p-2 text-center mono';
+          cell.innerHTML = `<div class="text-xs font-bold text-white uppercase">${ch}</div><div class="text-[10px] text-slate-300">${count}</div>`;
+          el.heatmapGrid.appendChild(cell);
+        });
+
+        const top = Object.entries(state.missedMap)
+          .filter(([k, v]) => /^[a-z]$/.test(k) && v > 0)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 5);
+
+        if (!top.length) {
+          el.topMistakesText.textContent = '目前尚無明顯易錯字母，開始打字後會自動分析。';
+        } else {
+          el.topMistakesText.innerHTML =
+            '最易錯字母：' +
+            top.map(([k, v]) => `<span class="mono px-2 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-400/30 uppercase mx-0.5">${k} (${v})</span>`).join('');
+        }
+      }
+
+      function renderHistory() {
+        if (!state.history.length) {
+          el.historyTableBody.innerHTML = '<tr><td colspan="7" class="py-5 text-center text-slate-500">尚無測驗紀錄，完成一回合後會自動寫入。</td></tr>';
+          return;
+        }
+        el.historyTableBody.innerHTML = state.history.map((r) => `
+          <tr class="hover:bg-slate-800/40">
+            <td class="py-2.5 px-3 text-slate-300 whitespace-nowrap">${escapeHtml(r.ts)}</td>
+            <td class="py-2.5 px-3 text-sky-300 whitespace-nowrap">${escapeHtml(r.topic)}</td>
+            <td class="py-2.5 px-3 text-slate-300 whitespace-nowrap">${escapeHtml(r.mode)} / ${escapeHtml(r.diff)}</td>
+            <td class="py-2.5 px-3 font-bold text-white">${r.wpm}</td>
+            <td class="py-2.5 px-3 text-indigo-300">${r.cpm}</td>
+            <td class="py-2.5 px-3 text-emerald-400">${r.acc}%</td>
+            <td class="py-2.5 px-3 text-amber-300">${r.maxCombo}</td>
+          </tr>
+        `).join('');
+      }
+
+      function syncControlButtons() {
+        document.querySelectorAll('.topic-btn').forEach((btn) => {
+          const active = btn.dataset.topic === state.topic && !state.isDrill;
+          btn.className = `topic-btn px-3 py-2 rounded-xl text-sm font-medium border transition ${
+            active
+              ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+              : 'bg-slate-900/70 border-slate-700/70 text-slate-300 hover:border-slate-500'
+          }`;
+        });
+        document.querySelectorAll('.mode-btn').forEach((btn) => {
+          const active = btn.dataset.mode === state.mode;
+          btn.className = `mode-btn py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${
+            active ? 'bg-sky-500 text-slate-950' : 'text-slate-300 hover:text-white'
+          }`;
+        });
+        document.querySelectorAll('.diff-btn').forEach((btn) => {
+          const active = btn.dataset.diff === state.diff;
+          btn.className = `diff-btn py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${
+            active ? 'bg-indigo-500 text-white' : 'text-slate-300 hover:text-white'
+          }`;
+        });
+        el.soundIcon.textContent = state.soundEnabled ? '🔊' : '🔇';
+        el.soundLabel.textContent = state.soundEnabled ? '音效：開' : '音效：關';
+      }
+
+      // ============================================================
+      // 8. 結算 Modal 與匯出/匯入
+      // ============================================================
+      function openResultModal(record) {
+        el.modalWpm.textContent = record.wpm;
+        el.modalCpm.textContent = record.cpm;
+        el.modalAcc.textContent = `${record.acc}%`;
+        el.modalCombo.textContent = record.maxCombo;
+        el.shareFeedback.textContent = '';
+
+        const roundList = Object.entries(state.roundMissed).sort((a, b) => b[1] - a[1]).slice(0, 5);
+        el.modalMistakes.textContent = roundList.length
+          ? '本局易錯字母：' + roundList.map(([k, v]) => `${k.toUpperCase()} (${v}次)`).join('、')
+          : '本局零失誤紀錄，表現非常穩定！';
+
+        el.resultModal.classList.remove('hidden');
+        el.resultModal.classList.add('flex');
+      }
+
+      function closeResultModal() {
+        el.resultModal.classList.add('hidden');
+        el.resultModal.classList.remove('flex');
+      }
+
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      function copyShareSummary() {
+        const latest = state.history[0];
+        if (!latest) return;
+        const text = `【P134 英打快手】${latest.topic}（${latest.mode}/${latest.diff}）→ WPM ${latest.wpm}、CPM ${latest.cpm}、準確率 ${latest.acc}%、最高 Combo ${latest.maxCombo}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            el.shareFeedback.textContent = '已複製分享文字！';
+          }).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        el.shareFeedback.textContent = '已複製分享文字！';
+      }
+
+      // ============================================================
+      // 9. 事件綁定與初始化
+      // ============================================================
+      function bindEvents() {
+        document.querySelectorAll('.topic-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.topic = btn.dataset.topic;
+            resetRound(null, false);
+          });
+        });
+
+        document.querySelectorAll('.mode-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.mode = btn.dataset.mode;
+            resetRound(null, false);
+          });
+        });
+
+        document.querySelectorAll('.diff-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.diff = btn.dataset.diff;
+            resetRound(null, false);
+          });
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+          resetRound(null, state.isDrill);
+          el.typingInput.focus();
+        });
+
+        document.getElementById('nextPassageBtn').addEventListener('click', () => {
+          resetRound(null, false);
+          el.typingInput.focus();
+        });
+
+        const triggerWeakDrill = () => {
+          closeResultModal();
+          const drillText = generateWeaknessDrillText();
+          resetRound(drillText, true);
+          el.typingInput.focus();
+        };
+        document.getElementById('weakDrillBtn').addEventListener('click', triggerWeakDrill);
+        document.getElementById('modalWeakDrillBtn').addEventListener('click', triggerWeakDrill);
+
+        el.soundToggleBtn.addEventListener('click', () => {
+          state.soundEnabled = !state.soundEnabled;
+          saveBool(STORAGE_KEYS.sound, state.soundEnabled);
+          syncControlButtons();
+        });
+
+        el.targetDisplay.addEventListener('click', () => el.typingInput.focus());
+
+        el.typingInput.addEventListener('keydown', handleKeyDown);
+        el.typingInput.addEventListener('compositionstart', () => {
+          state.isComposing = true;
+          showImeWarning('');
+        });
+        el.typingInput.addEventListener('compositionupdate', (e) => {
+          state.isComposing = true;
+          showImeWarning(e.data || '');
+        });
+        el.typingInput.addEventListener('compositionend', () => {
+          state.isComposing = false;
+          el.typingInput.value = '';
+          setTimeout(() => el.imeBanner.classList.add('hidden'), 1200);
+        });
+
+        document.getElementById('clearErrorsBtn').addEventListener('click', () => {
+          state.missedMap = {};
+          saveJson(STORAGE_KEYS.missed, state.missedMap);
+          renderHeatmap();
+        });
+
+        document.getElementById('saveCustomBankBtn').addEventListener('click', () => {
+          const raw = el.customBankTextarea.value.trim();
+          if (!raw) {
+            el.bankFeedback.textContent = '請至少輸入一行英文句子。';
+            return;
+          }
+          let lines = [];
+          if (raw.startsWith('[')) {
+            try {
+              const parsed = JSON.parse(raw);
+              if (Array.isArray(parsed)) lines = parsed.map(x => String(x).trim()).filter(Boolean);
+            } catch (_) {
+              el.bankFeedback.textContent = 'JSON 格式有誤，已改以逐行解析。';
+            }
+          }
+          if (!lines.length) {
+            lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+          }
+          state.customBank = lines;
+          saveJson(STORAGE_KEYS.customBank, state.customBank);
+          state.topic = 'custom';
+          el.bankFeedback.textContent = `已儲存 ${lines.length} 句自訂題庫。`;
+          resetRound(null, false);
+        });
+
+        document.getElementById('exportBankJsonBtn').addEventListener('click', () => {
+          downloadFile('p134-custom-bank.json', JSON.stringify(state.customBank, null, 2), 'application/json');
+        });
+
+        document.getElementById('exportBankTxtBtn').addEventListener('click', () => {
+          downloadFile('p134-custom-bank.txt', state.customBank.join('\n'), 'text/plain;charset=utf-8');
+        });
+
+        document.getElementById('importBankFile').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            el.customBankTextarea.value = String(reader.result || '');
+            el.bankFeedback.textContent = `已載入 ${file.name}，請按「儲存並切換至自訂題庫」。`;
+          };
+          reader.readAsText(file);
+        });
+
+        document.getElementById('exportHistoryCsvBtn').addEventListener('click', () => {
+          const header = 'timestamp,topic,mode,diff,wpm,cpm,acc,maxCombo';
+          const rows = state.history.map(r =>
+            [r.ts, r.topic, r.mode, r.diff, r.wpm, r.cpm, r.acc, r.maxCombo]
+              .map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')
+          );
+          downloadFile('p134-history.csv', [header, ...rows].join('\n'), 'text/csv;charset=utf-8');
+        });
+
+        document.getElementById('exportHistoryJsonBtn').addEventListener('click', () => {
+          downloadFile('p134-history.json', JSON.stringify(state.history, null, 2), 'application/json');
+        });
+
+        document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+          state.history = [];
+          saveJson(STORAGE_KEYS.history, state.history);
+          updateMetrics();
+          renderHistory();
+        });
+
+        document.getElementById('closeModalBtn').addEventListener('click', closeResultModal);
+        document.getElementById('modalRestartBtn').addEventListener('click', () => {
+          closeResultModal();
+          resetRound(null, false);
+          el.typingInput.focus();
+        });
+        document.getElementById('copyShareBtn').addEventListener('click', copyShareSummary);
+
+        window.addEventListener('resize', drawSparkline);
+      }
+
+      // 工具函式
+      function loadJson(key, fallback) {
+        try {
+          const v = localStorage.getItem(key);
+          return v ? JSON.parse(v) : fallback;
+        } catch (_) {
+          return fallback;
+        }
+      }
+      function saveJson(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
+      }
+      function loadBool(key, fallback) {
+        try {
+          const v = localStorage.getItem(key);
+          return v === null ? fallback : v === 'true';
+        } catch (_) {
+          return fallback;
+        }
+      }
+      function saveBool(key, val) {
+        try { localStorage.setItem(key, String(val)); } catch (_) {}
+      }
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      // 啟動
+      buildKeyboard();
+      el.customBankTextarea.value = state.customBank.join('\n');
+      bindEvents();
+      renderHeatmap();
+      renderHistory();
+      resetRound(null, false);
+    })();
+  </script>
+</body>
+</html>
